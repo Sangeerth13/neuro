@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroShield IDS — Dashboard</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #111820;
+      --surface2: #161e28;
+      --border: #1e2d3d;
+      --border2: #27394f;
+      --green: #22d3a0;
+      --green-dim: rgba(34, 211, 160, 0.12);
+      --amber: #f5a623;
+      --amber-dim: rgba(245, 166, 35, 0.12);
+      --red: #f03e5a;
+      --red-dim: rgba(240, 62, 90, 0.12);
+      --blue: #3b9eff;
+      --blue-dim: rgba(59, 158, 255, 0.12);
+      --purple: #a78bfa;
+      --purple-dim: rgba(167, 139, 250, 0.12);
+      --text: #e2e8f0;
+      --text2: #7a9ab5;
+      --text3: #3d5a73;
+      --font: 'Inter', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      font-size: 13px;
+    }
+
+    /* ── Header ─────────────────────────────── */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--green-dim);
+      border: 1.5px solid var(--green);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-icon svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .logo-name {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      color: var(--text);
+    }
+
+    .logo-name span {
+      color: var(--green);
+    }
+
+    .header-mid {
+      font-size: 11px;
+      color: var(--text3);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .live-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--green-dim);
+      border: 1px solid rgba(34, 211, 160, 0.3);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--green);
+      letter-spacing: 1px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.3;
+      }
+    }
+
+    #clock {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text2);
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .role-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      font-family: var(--mono);
+    }
+
+    .role-admin {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid rgba(240, 62, 90, 0.3);
+    }
+
+    .role-operator {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 166, 35, 0.3);
+    }
+
+    .role-viewer {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(34, 211, 160, 0.3);
+    }
+
+    .logout-link {
+      font-size: 11px;
+      color: var(--text3);
+      text-decoration: none;
+      padding: 4px 10px;
+      border: 1px solid var(--border2);
+      border-radius: 5px;
+      transition: all 0.2s;
+    }
+
+    .logout-link:hover {
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    /* ── Status ticker ───────────────────────── */
+    .ticker {
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      height: 26px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .ticker-label {
+      flex-shrink: 0;
+      background: var(--green);
+      color: #000;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 0 14px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticker-scroll {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .ticker-inner {
+      display: inline-block;
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 0.5px;
+      animation: scroll 30s linear infinite;
+    }
+
+    @keyframes scroll {
+      0% {
+        transform: translateX(100vw);
+      }
+
+      100% {
+        transform: translateX(-100%);
+      }
+    }
+
+    /* ── Layout ──────────────────────────────── */
+    .main {
+      padding: 16px 20px;
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    /* ── Stat cards ──────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.25s;
+    }
+
+    .stat-card:hover {
+      border-color: var(--border2);
+    }
+
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      border-radius: 0 0 10px 10px;
+    }
+
+    .sc-critical::after {
+      background: var(--red);
+    }
+
+    .sc-high::after {
+      background: var(--amber);
+    }
+
+    .sc-medium::after {
+      background: #f97316;
+    }
+
+    .sc-low::after {
+      background: var(--green);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .sc-critical .stat-label {
+      color: var(--red);
+    }
+
+    .sc-high .stat-label {
+      color: var(--amber);
+    }
+
+    .sc-medium .stat-label {
+      color: #f97316;
+    }
+
+    .sc-low .stat-label {
+      color: var(--green);
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 42px;
+      font-weight: 700;
+      line-height: 1;
+      transition: all 0.3s;
+    }
+
+    .sc-critical .stat-value {
+      color: var(--red);
+    }
+
+    .sc-high .stat-value {
+      color: var(--amber);
+    }
+
+    .sc-medium .stat-value {
+      color: #f97316;
+    }
+
+    .sc-low .stat-value {
+      color: var(--green);
+    }
+
+    .stat-sub {
+      font-size: 10px;
+      color: var(--text3);
+      margin-top: 6px;
+    }
+
+    /* ── Panel ───────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text2);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ptdot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    /* ── Severity badges ─────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+    }
+
+    .b-critical {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid rgba(240, 62, 90, 0.4);
+    }
+
+    .b-high {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 166, 35, 0.4);
+    }
+
+    .b-medium {
+      background: rgba(249, 115, 22, 0.12);
+      color: #f97316;
+      border: 1px solid rgba(249, 115, 22, 0.4);
+    }
+
+    .b-low {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(34, 211, 160, 0.4);
+    }
+
+    /* ── Source tags ─────────────────────────── */
+    .src {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+    }
+
+    .src-snn {
+      background: var(--blue-dim);
+      color: var(--blue);
+      border: 1px solid rgba(59, 158, 255, 0.3);
+    }
+
+    .src-webcam {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(34, 211, 160, 0.3);
+    }
+
+    .src-iot {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 166, 35, 0.3);
+    }
+
+    .src-network {
+      background: var(--purple-dim);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+    }
+
+    /* ── Table ───────────────────────────────── */
+    .tbl-wrap {
+      overflow-y: auto;
+      max-height: 280px;
+    }
+
+    .tbl-wrap::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .tbl-wrap::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 2px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    th {
+      text-align: left;
+      padding: 6px 10px;
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text3);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+    }
+
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(30, 45, 61, 0.6);
+      color: var(--text2);
+      transition: background 0.15s;
+    }
+
+    tr:hover td {
+      background: var(--surface2);
+    }
+
+    tr.new-row td {
+      animation: rowIn 1s ease-out;
+    }
+
+    @keyframes rowIn {
+      0% {
+        background: rgba(34, 211, 160, 0.08);
+      }
+
+      100% {
+        background: transparent;
+      }
+    }
+
+    /* ── Health bars ─────────────────────────── */
+    .h-item {
+      margin-bottom: 14px;
+    }
+
+    .h-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+    }
+
+    .h-lbl {
+      font-size: 11px;
+      color: var(--text2);
+    }
+
+    .h-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--green);
+    }
+
+    .h-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .h-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    .h-fill-green {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .h-fill-amber {
+      background: var(--amber);
+      box-shadow: 0 0 6px var(--amber);
+    }
+
+    .h-fill-red {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
+
+    /* ── Neuron grid ─────────────────────────── */
+    .neuron-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .neuron {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 1.5px solid var(--border2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.25s;
+    }
+
+    .neuron .core {
+      width: 35%;
+      height: 35%;
+      border-radius: 50%;
+      background: var(--border2);
+      transition: all 0.25s;
+    }
+
+    .neuron.firing {
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(34, 211, 160, 0.35);
+    }
+
+    .neuron.firing .core {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      width: 50%;
+      height: 50%;
+    }
+
+    .neuron.attack {
+      border-color: var(--red);
+      box-shadow: 0 0 12px rgba(240, 62, 90, 0.35);
+    }
+
+    .neuron.attack .core {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+      width: 50%;
+      height: 50%;
+    }
+
+    .neuron.silent .core {
+      width: 20%;
+      height: 20%;
+      background: var(--border);
+    }
+
+    .neuron-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 10px;
+      color: var(--text2);
+    }
+
+    .nleg {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ndot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* ── IoT sensor rows ─────────────────────── */
+    .iot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(30, 45, 61, 0.6);
+    }
+
+    .iot-name {
+      font-size: 11px;
+      color: var(--text2);
+    }
+
+    .iot-time {
+      font-size: 9px;
+      color: var(--text3);
+      margin-top: 2px;
+      font-family: var(--mono);
+    }
+
+    .iot-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .iot-ok {
+      color: var(--green);
+    }
+
+    .iot-bad {
+      color: var(--red);
+      animation: blink 0.8s infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    /* ── Timeline ────────────────────────────── */
+    .tl-item {
+      display: flex;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(30, 45, 61, 0.5);
+    }
+
+    .tl-bar {
+      width: 3px;
+      min-height: 40px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .tl-type {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .tl-meta {
+      font-size: 10px;
+      color: var(--text3);
+      margin-top: 3px;
+      font-family: var(--mono);
+    }
+
+    /* ── Detection layer bars ────────────────── */
+    .layer-item {
+      margin-bottom: 14px;
+    }
+
+    .layer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+    }
+
+    .layer-name {
+      font-size: 11px;
+      color: var(--text2);
+    }
+
+    .layer-cnt {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* ── Chart ───────────────────────────────── */
+    .chart-wrap {
+      position: relative;
+    }
+
+    /* ── Misc ────────────────────────────────── */
+    .empty {
+      text-align: center;
+      padding: 28px;
+      color: var(--text3);
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+
+    .counter-big {
+      font-family: var(--mono);
+      font-size: 40px;
+      font-weight: 700;
+      color: var(--green);
+      line-height: 1;
+    }
+
+    .export-btn {
+      margin-top: 12px;
+      padding: 7px 16px;
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--text2);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    .export-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-dim);
+    }
+
+    .ack-btn {
+      padding: 2px 8px;
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--text3);
+      font-family: var(--mono);
+      font-size: 9px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .ack-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .ack-btn.done {
+      color: var(--green);
+      border-color: rgba(34, 211, 160, 0.3);
+      opacity: 0.5;
+    }
+
+    .bump {
+      animation: bump 0.35s ease-out;
+    }
+
+    @keyframes bump {
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.18);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 2px;
+    }
+
+    /* flex helpers */
+    .flex {
+      display: flex;
+      gap: 12px;
+    }
+
+    .flex-col {
+      flex-direction: column;
+    }
+
+    .f1 {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .f2 {
+      flex: 2;
+      min-width: 0;
+    }
+
+    .f3 {
+      flex: 3;
+      min-width: 0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="3" fill="#22d3a0" />
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2" stroke="#22d3a0" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="8" cy="8" r="6" stroke="#22d3a0" stroke-width="0.8" opacity="0.4" />
+        </svg>
+      </div>
+      <span class="logo-name">Neuro<span>Shield</span></span>
+    </div>
+
+    <div class="header-mid">Neuromorphic Intrusion Detection System</div>
+
+    <div class="header-right">
+      <div class="user-info">
+        <span id="user-name" style="color:var(--text)"></span>
+        <span class="role-badge" id="user-role-chip"></span>
+        <a href="/logout" class="logout-link">Logout</a>
+      </div>
+      <div class="live-pill">
+        <div class="live-dot"></div>LIVE
+      </div>
+      <div id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker">
+    <div class="ticker-label">LIVE FEED</div>
+    <div class="ticker-scroll">
+      <span class="ticker-inner" id="ticker-text">
+        SNN spike monitoring active · IoT sensor telemetry nominal · Webcam intrusion zone armed · Network baseline
+        building · NeuroShield standing by
+      </span>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- STAT CARDS -->
+    <div class="stat-grid">
+      <div class="stat-card sc-critical">
+        <div class="stat-label">Critical</div>
+        <div class="stat-value" id="cnt-critical">0</div>
+        <div class="stat-sub">total alerts</div>
+      </div>
+      <div class="stat-card sc-high">
+        <div class="stat-label">High</div>
+        <div class="stat-value" id="cnt-high">0</div>
+        <div class="stat-sub">total alerts</div>
+      </div>
+      <div class="stat-card sc-medium">
+        <div class="stat-label">Medium</div>
+        <div class="stat-value" id="cnt-medium">0</div>
+        <div class="stat-sub">total alerts</div>
+      </div>
+      <div class="stat-card sc-low">
+        <div class="stat-label">Low</div>
+        <div class="stat-value" id="cnt-low">0</div>
+        <div class="stat-sub">total alerts</div>
+      </div>
+    </div>
+
+    <!-- ROW 1: Spike chart | Neuron map | System health -->
+    <div class="flex" style="margin-bottom:12px">
+
+      <div class="panel f3">
+        <div class="panel-title"><span class="ptdot"></span>SNN Spike Rate — Live Neural Activity</div>
+        <div class="chart-wrap" style="height:180px">
+          <canvas id="spikeChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1.2;min-width:0">
+        <div class="panel-title"><span class="ptdot"></span>Neuron Activity Map</div>
+        <div class="neuron-grid" id="neuron-grid" style="margin-top:4px"></div>
+        <div class="neuron-legend">
+          <div class="nleg">
+            <div class="ndot" style="background:var(--green)"></div>Firing
+          </div>
+          <div class="nleg">
+            <div class="ndot" style="background:var(--red)"></div>Attack
+          </div>
+          <div class="nleg">
+            <div class="ndot" style="background:var(--border2)"></div>Silent
+          </div>
+        </div>
+      </div>
+
+      <div class="panel f1">
+        <div class="panel-title"><span class="ptdot"></span>System Health</div>
+
+        <div class="h-item">
+          <div class="h-row">
+            <span class="h-lbl">CPU</span>
+            <span class="h-val" id="h-cpu">—</span>
+          </div>
+          <div class="h-bar">
+            <div class="h-fill h-fill-green" id="h-cpu-bar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="h-item">
+          <div class="h-row">
+            <span class="h-lbl">Memory</span>
+            <span class="h-val" id="h-mem">—</span>
+          </div>
+          <div class="h-bar">
+            <div class="h-fill h-fill-green" id="h-mem-bar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="h-item" style="margin-bottom:0">
+          <div class="h-row">
+            <span class="h-lbl">Uptime</span>
+            <span class="h-val" id="h-uptime" style="font-size:11px">—</span>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px">
+          <div class="panel-title" style="margin-bottom:6px"><span class="ptdot"></span>Signals Processed</div>
+          <div class="counter-big" id="total-processed">0</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ROW 2: Alert log | IoT + Attack dist -->
+    <div class="flex" style="margin-bottom:12px">
+
+      <div class="panel f3">
+        <div class="panel-title"><span class="ptdot"></span>Active Threat Log</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Alert ID</th>
+                <th>Source</th>
+                <th>Attack Type</th>
+                <th>Severity</th>
+                <th style="min-width:180px">Detail</th>
+                <th>Ack</th>
+              </tr>
+            </thead>
+            <tbody id="alert-tbody">
+              <tr>
+                <td colspan="7" class="empty">Awaiting threat signals…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="export-btn" onclick="exportCSV()">↓ Export Threat Log</button>
+      </div>
+
+      <div class="flex flex-col f1">
+        <div class="panel f1">
+          <div class="panel-title"><span class="ptdot"></span>IoT Sensor Telemetry</div>
+          <div id="iot-panel">
+            <div class="empty">Awaiting sensor data…</div>
+          </div>
+        </div>
+
+        <div class="panel f1">
+          <div class="panel-title"><span class="ptdot"></span>Attack Distribution</div>
+          <div class="chart-wrap" style="height:150px">
+            <canvas id="attackChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ROW 3: Motion chart | Detection layers | Timeline | Velocity -->
+    <div class="flex" style="margin-bottom:12px">
+
+      <div class="panel f2">
+        <div class="panel-title"><span class="ptdot"></span>Camera Motion Score</div>
+        <div class="chart-wrap" style="height:160px">
+          <canvas id="motionChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel f1">
+        <div class="panel-title"><span class="ptdot"></span>Detection Layers</div>
+
+        <div class="layer-item">
+          <div class="layer-row">
+            <span class="layer-name">SNN + Webcam</span>
+            <span class="layer-cnt" style="color:var(--blue)" id="l-rules">—</span>
+          </div>
+          <div class="h-bar">
+            <div class="h-fill" id="l-rules-bar" style="width:0%;background:var(--blue);box-shadow:0 0 5px var(--blue)">
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-item">
+          <div class="layer-row">
+            <span class="layer-name">Network</span>
+            <span class="layer-cnt" style="color:var(--amber)" id="l-stat">—</span>
+          </div>
+          <div class="h-bar">
+            <div class="h-fill" id="l-stat-bar"
+              style="width:0%;background:var(--amber);box-shadow:0 0 5px var(--amber)"></div>
+          </div>
+        </div>
+
+        <div class="layer-item">
+          <div class="layer-row">
+            <span class="layer-name">IoT Sensors</span>
+            <span class="layer-cnt" style="color:#f97316" id="l-adaptive">—</span>
+          </div>
+          <div class="h-bar">
+            <div class="h-fill" id="l-adaptive-bar" style="width:0%;background:#f97316;box-shadow:0 0 5px #f97316">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel f1">
+        <div class="panel-title"><span class="ptdot"></span>Attack Timeline</div>
+        <div style="overflow-y:auto;max-height:200px" id="timeline-panel">
+          <div class="empty">No events yet</div>
+        </div>
+      </div>
+
+      <div class="panel f1">
+        <div class="panel-title"><span class="ptdot"></span>Threat Velocity</div>
+        <div class="chart-wrap" style="height:170px">
+          <canvas id="velocityChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- /main -->
+
+  <script>
+    // ── Utilities ────────────────────────────────────────────────────────
+    const $ = id => document.getElementById(id);
+
+    function fmtTime(ts) {
+      if (!ts) return '—';
+      try {
+        const d = new Date(ts.replace(' ', 'T'));
+        return d.toLocaleTimeString('en-GB', { hour12: false });
+      } catch { return ts.slice(11, 19) || ts; }
+    }
+
+    function badge(sev) {
+      const m = { critical: 'b-critical', high: 'b-high', medium: 'b-medium', low: 'b-low' };
+      return `<span class="badge ${m[sev] || ''}">${sev || '—'}</span>`;
+    }
+
+    function srcTag(src) {
+      const m = { snn: 'src-snn', webcam: 'src-webcam', iot: 'src-iot', network: 'src-network' };
+      return `<span class="src ${m[src] || ''}">${src || '—'}</span>`;
+    }
+
+    function fmtUptime(s) {
+      if (!s && s !== 0) return '—';
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${sec}s`;
+      return `${sec}s`;
+    }
+
+    function bump(el) {
+      if (!el) return;
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }
+
+    // ── Clock ────────────────────────────────────────────────────────────
+    function updateClock() {
+      $('clock').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ── Load user info ───────────────────────────────────────────────────
+    fetch('/api/me').then(r => r.json()).then(d => {
+      $('user-name').textContent = d.user || '';
+      const chip = $('user-role-chip');
+      chip.textContent = (d.role || '').toUpperCase();
+      chip.className = 'role-badge role-' + (d.role || 'viewer');
+    }).catch(() => { });
+
+    // ── Chart.js defaults ────────────────────────────────────────────────
+    Chart.defaults.color = '#7a9ab5';
+    Chart.defaults.font.family = "'JetBrains Mono', monospace";
+    Chart.defaults.font.size = 10;
+
+    const chartOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: { legend: { display: false } },
+    };
+
+    // ── Spike chart ──────────────────────────────────────────────────────
+    const SPIKE_MAX = 60;
+    const spikeLabels = Array(SPIKE_MAX).fill('');
+    const spikeData = Array(SPIKE_MAX).fill(null);
+    const spikeBandsNormal = [];
+
+    const spikeChart = new Chart($('spikeChart'), {
+      type: 'line',
+      data: {
+        labels: spikeLabels,
+        datasets: [{
+          label: 'Avg Spike Rate (Hz)',
+          data: spikeData,
+          borderColor: '#22d3a0',
+          backgroundColor: 'rgba(34,211,160,0.07)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        ...chartOpts,
+        scales: {
+          x: { display: false },
+          y: {
+            min: 0,
+            grid: { color: 'rgba(30,45,61,0.5)' },
+            border: { display: false },
+            ticks: { callback: v => v + 'Hz' }
+          }
+        },
+        plugins: {
+          ...chartOpts.plugins,
+          tooltip: {
+            callbacks: { label: ctx => ctx.parsed.y.toFixed(1) + ' Hz' }
+          }
+        }
+      }
+    });
+
+    // ── Motion chart ─────────────────────────────────────────────────────
+    const MOT_MAX = 40;
+    const motLabels = Array(MOT_MAX).fill('');
+    const motData = Array(MOT_MAX).fill(null);
+
+    const motionChart = new Chart($('motionChart'), {
+      type: 'line',
+      data: {
+        labels: motLabels,
+        datasets: [{
+          label: 'Motion Score',
+          data: motData,
+          borderColor: '#f5a623',
+          backgroundColor: 'rgba(245,166,35,0.07)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        ...chartOpts,
+        scales: {
+          x: { display: false },
+          y: {
+            min: 0,
+            grid: { color: 'rgba(30,45,61,0.5)' },
+            border: { display: false },
+          }
+        }
+      }
+    });
+
+    // ── Velocity chart ───────────────────────────────────────────────────
+    const VEL_MAX = 20;
+    const velLabels = Array(VEL_MAX).fill('');
+    const velData = Array(VEL_MAX).fill(0);
+
+    const velocityChart = new Chart($('velocityChart'), {
+      type: 'bar',
+      data: {
+        labels: velLabels,
+        datasets: [{
+          label: 'Alerts/window',
+          data: velData,
+          backgroundColor: 'rgba(59,158,255,0.25)',
+          borderColor: '#3b9eff',
+          borderWidth: 1,
+          borderRadius: 2,
+        }]
+      },
+      options: {
+        ...chartOpts,
+        scales: {
+          x: { display: false },
+          y: {
+            min: 0,
+            grid: { color: 'rgba(30,45,61,0.5)' },
+            border: { display: false },
+            ticks: { precision: 0 }
+          }
+        }
+      }
+    });
+
+    // ── Attack donut chart ───────────────────────────────────────────────
+    const attackChart = new Chart($('attackChart'), {
+      type: 'doughnut',
+      data: {
+        labels: [],
+        datasets: [{
+          data: [],
+          backgroundColor: [
+            '#f03e5a', '#f5a623', '#22d3a0', '#3b9eff', '#a78bfa', '#f97316', '#ec4899'
+          ],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        ...chartOpts,
+        plugins: {
+          legend: {
+            display: true,
+            position: 'right',
+            labels: { boxWidth: 8, padding: 10, font: { size: 9 } }
+          }
+        },
+        cutout: '65%',
+      }
+    });
+
+    // ── Neuron grid ──────────────────────────────────────────────────────
+    const N_NEURONS = 10;
+    const neuronGrid = $('neuron-grid');
+    for (let i = 0; i < N_NEURONS; i++) {
+      const n = document.createElement('div');
+      n.className = 'neuron';
+      n.id = `neuron-${i}`;
+      n.innerHTML = '<div class="core"></div>';
+      n.title = `Neuron ${i}`;
+      neuronGrid.appendChild(n);
+    }
+
+    function updateNeurons(spikes) {
+      // Build per-neuron average rate from recent spikes
+      const rates = {};
+      spikes.slice(0, 50).forEach(s => {
+        const id = s.neuron_id ?? 0;
+        rates[id] = rates[id] ? Math.max(rates[id], s.spike_rate) : s.spike_rate;
+      });
+      for (let i = 0; i < N_NEURONS; i++) {
+        const el = $(`neuron-${i}`);
+        if (!el) continue;
+        const r = rates[i] ?? 0;
+        const fp = spikes.find(s => s.neuron_id === i && s.firing_pattern === 'burst');
+        el.className = 'neuron' + (r === 0 ? ' silent' : fp ? ' attack' : ' firing');
+      }
+    }
+
+    // ── Alert table ──────────────────────────────────────────────────────
+    const seenAlerts = new Set();
+    let alertArr = [];
+    let totalProcessed = 0;
+
+    function renderAlerts(alerts) {
+      const tbody = $('alert-tbody');
+      if (!alerts || alerts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">Awaiting threat signals…</td></tr>';
+        return;
+      }
+      // Count new ones
+      const newOnes = alerts.filter(a => !seenAlerts.has(a.alert_id));
+      newOnes.forEach(a => { seenAlerts.add(a.alert_id); totalProcessed++; });
+      alertArr = alerts;
+
+      // Update stat cards
+      const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+      alerts.forEach(a => { if (counts[a.severity] !== undefined) counts[a.severity]++; });
+      Object.entries(counts).forEach(([sev, cnt]) => {
+        const el = $('cnt-' + sev);
+        if (el && el.textContent != cnt) { el.textContent = cnt; bump(el); }
+      });
+
+      // Processed counter is updated by health_update from engine directly
+
+      // Render rows
+      tbody.innerHTML = alerts.slice(0, 50).map((a, idx) => {
+        const isNew = newOnes.includes(a);
+        // Parse dedup count from analyst_notes e.g. "deduplicated: 5 occurrences, last seen 22:10:04"
+        let dedupBadge = '';
+        if (a.analyst_notes && a.analyst_notes.startsWith('deduplicated:')) {
+          const m = a.analyst_notes.match(/(\d+) occurrences/);
+          if (m) dedupBadge = ` <span style="font-size:9px;color:var(--amber);opacity:0.8">×${m[1]}</span>`;
+        }
+        const detail = a.response_taken || '—';
+        return `<tr class="${isNew ? 'new-row' : ''}">
+      <td style="font-family:var(--mono);font-size:10px;color:var(--text3)">${fmtTime(a.timestamp)}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--text2)">${a.alert_id || '—'}${dedupBadge}</td>
+      <td>${srcTag(a.source_layer)}</td>
+      <td style="color:var(--text)">${(a.attack_type || '—').replace(/_/g, ' ')}</td>
+      <td>${badge(a.severity)}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap">${detail}</td>
+      <td><button class="ack-btn ${a.analyst_notes === 'acknowledged' ? 'done' : ''}"
+          onclick="ackAlert('${a.alert_id}', this)">${a.analyst_notes === 'acknowledged' ? '✓' : 'Ack'}</button></td>
+    </tr>`;
+      }).join('');
+
+      // Update ticker with latest alert
+      if (newOnes.length > 0) {
+        const a = newOnes[0];
+        $('ticker-text').textContent =
+          `⚠ ${(a.severity || '').toUpperCase()} — ${(a.attack_type || '').replace(/_/g, ' ')} detected from ${a.source_layer} · ${newOnes.length > 1 ? newOnes.length + ' new alerts this cycle · ' : ''}NeuroShield monitoring active`;
+      }
+
+      // Velocity — count alerts in last window
+      velData.push(newOnes.length);
+      velData.shift();
+      velLabels.push('');
+      velLabels.shift();
+      velocityChart.update();
+
+      // Timeline
+      renderTimeline(newOnes);
+
+      // Detection layer — count by source
+      updateLayers(alerts);
+    }
+
+    function updateLayers(alerts) {
+      // Show threat counts per detection source rather than guessing rule vs stat
+      const src = { snn: 0, webcam: 0, iot: 0, network: 0 };
+      alerts.forEach(a => { const s = a.source_layer; if (s in src) src[s]++; });
+      const total = Math.max(alerts.length, 1);
+
+      // Map source counts to the 3 layer bars
+      const rule = src.snn + src.webcam;          // neuromorphic + camera
+      const stat = src.network;                  // network statistical anomalies
+      const adap = src.iot;                      // IoT rule-based
+
+      $('l-rules').textContent = rule;
+      $('l-stat').textContent = stat;
+      $('l-adaptive').textContent = adap;
+
+      $('l-rules-bar').style.width = Math.min(100, (rule / total) * 100) + '%';
+      $('l-stat-bar').style.width = Math.min(100, (stat / total) * 100) + '%';
+      $('l-adaptive-bar').style.width = Math.min(100, (adap / total) * 100) + '%';
+    }
+
+    // ── Timeline ─────────────────────────────────────────────────────────
+    const timelineItems = [];
+    function renderTimeline(newAlerts) {
+      if (!newAlerts.length) return;
+      const colors = { critical: 'var(--red)', high: 'var(--amber)', medium: '#f97316', low: 'var(--green)' };
+      newAlerts.forEach(a => {
+        timelineItems.unshift({
+          src: a.source_layer,
+          type: (a.attack_type || '').replace(/_/g, ' '),
+          sev: a.severity,
+          time: fmtTime(a.timestamp),
+          color: colors[a.severity] || 'var(--text3)'
+        });
+      });
+      if (timelineItems.length > 20) timelineItems.length = 20;
+
+      $('timeline-panel').innerHTML = timelineItems.map(i => `
+    <div class="tl-item">
+      <div class="tl-bar" style="background:${i.color}"></div>
+      <div>
+        <div class="tl-type">${i.type}</div>
+        <div class="tl-meta">${srcTag(i.src)} &nbsp;${i.time}</div>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    // ── Spike data ────────────────────────────────────────────────────────
+    // spike_logs stores per-neuron rates. To match the terminal output
+    // (total_spikes / n_neurons / window_ms * 1000), we group by the most
+    // recent batch (same-second timestamp) and sum all neuron rates — which
+    // equals the network-wide average rate shown in [SNN] lines.
+    function renderSpikes(spikes) {
+      if (!spikes || spikes.length === 0) return;
+
+      // Find the most recent timestamp second
+      const latestTs = spikes.reduce((max, s) => s.timestamp > max ? s.timestamp : max, '');
+      const latestSec = latestTs.slice(0, 19); // truncate to second precision
+
+      // Get all rows from that same second (the latest batch)
+      const batch = spikes.filter(s => s.timestamp.slice(0, 19) === latestSec);
+
+      // Sum all per-neuron rates → matches terminal 'Avg Rate' (Hz)
+      const totalRate = batch.reduce((sum, s) => sum + (s.spike_rate || 0), 0);
+      const networkAvg = batch.length ? parseFloat((totalRate / batch.length).toFixed(1)) : 0;
+
+      spikeData.push(networkAvg);
+      spikeData.shift();
+      spikeLabels.push(latestTs.slice(11, 19));
+      spikeLabels.shift();
+      spikeChart.update();
+
+      // Neuron map: pick latest reading per neuron across all recent rows
+      const neuronMap = {};
+      spikes.slice(0, 60).forEach(s => {
+        const id = s.neuron_id;
+        if (!neuronMap[id] || s.timestamp > neuronMap[id].timestamp)
+          neuronMap[id] = s;
+      });
+      updateNeurons(Object.values(neuronMap));
+    }
+
+    // ── IoT panel ─────────────────────────────────────────────────────────
+    function renderIoT(iotData) {
+      const panel = $('iot-panel');
+      if (!iotData || iotData.length === 0) {
+        panel.innerHTML = '<div class="empty">Awaiting sensor data…</div>';
+        return;
+      }
+
+      // Latest reading per device
+      const devMap = {};
+      iotData.forEach(d => {
+        if (!devMap[d.device_id] || d.timestamp > devMap[d.device_id].timestamp)
+          devMap[d.device_id] = d;
+      });
+
+      panel.innerHTML = Object.values(devMap).slice(0, 6).map(d => {
+        const isAnomaly = d.anomaly_flag === 1 || d.anomaly_flag === true;
+        // payload is stored as JSON string e.g. '{"value": 22.5}'
+        let val = '—', unit = '';
+        try {
+          const p = JSON.parse(d.payload || '{}');
+          val = p.value !== undefined ? p.value : d.payload;
+        } catch { val = d.payload ?? '—'; }
+        // Infer unit from device_id or mqtt_topic
+        if ((d.device_id || '').includes('temp') || (d.mqtt_topic || '').includes('temp')) unit = '°C';
+        else if ((d.device_id || '').includes('humid')) unit = '%';
+        const dispVal = (typeof val === 'number') ? val.toFixed(1) + unit : val;
+        const freq = d.message_frequency ? d.message_frequency.toFixed(1) + '/s' : '';
+        return `<div class="iot-row">
+      <div>
+        <div class="iot-name">${(d.device_id || '—').replace(/_/g, ' ')}</div>
+        <div class="iot-time">${fmtTime(d.timestamp)}${freq ? ' · ' + freq : ''}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="iot-val ${isAnomaly ? 'iot-bad' : 'iot-ok'}">${dispVal}</div>
+        ${isAnomaly ? '<div style="font-size:9px;color:var(--red)">⚠ ANOMALY</div>' : '<div style="font-size:9px;color:var(--text3)">NORMAL</div>'}
+      </div>
+    </div>`;
+      }).join('');
+    }
+
+    // ── Health ─────────────────────────────────────────────────────────────
+    function renderHealth(h) {
+      if (!h || Object.keys(h).length === 0) return;
+      const cpu = h.cpu_usage ?? 0;
+      const mem = h.memory_usage ?? 0;
+
+      $('h-cpu').textContent = cpu.toFixed(1) + '%';
+      $('h-mem').textContent = mem.toFixed(1) + '%';
+      $('h-uptime').textContent = fmtUptime(h.ids_uptime_seconds);
+
+      const cpuBar = $('h-cpu-bar');
+      cpuBar.style.width = cpu + '%';
+      cpuBar.className = 'h-fill ' + (cpu > 80 ? 'h-fill-red' : cpu > 60 ? 'h-fill-amber' : 'h-fill-green');
+
+      const memBar = $('h-mem-bar');
+      memBar.style.width = mem + '%';
+      memBar.className = 'h-fill ' + (mem > 85 ? 'h-fill-red' : mem > 70 ? 'h-fill-amber' : 'h-fill-green');
+
+      // Signals processed from engine reference
+      const procEl = $('total-processed');
+      if (procEl && h.total_processed !== undefined) {
+        procEl.textContent = h.total_processed.toLocaleString();
+      }
+    }
+
+
+    // ── Attack distribution ───────────────────────────────────────────────
+    function updateAttackChart(alerts) {
+      const counts = {};
+      alerts.forEach(a => {
+        const k = (a.attack_type || 'unknown').replace(/_/g, ' ');
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      attackChart.data.labels = Object.keys(counts);
+      attackChart.data.datasets[0].data = Object.values(counts);
+      attackChart.update();
+    }
+
+    // ── Webcam motion ────────────────────────────────────────────────────
+    function renderMotion(webcamData) {
+      if (!webcamData || webcamData.length === 0) return;
+      // Take latest reading's motion score
+      const latest = webcamData[0];
+      motData.push(parseFloat((latest.motion_score || 0).toFixed(2)));
+      motData.shift();
+      motLabels.push('');
+      motLabels.shift();
+      motionChart.update();
+    }
+
+    // ── Acknowledge ───────────────────────────────────────────────────────
+    function ackAlert(alertId, btn) {
+      fetch('/api/acknowledge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alert_id: alertId })
+      }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') {
+          btn.textContent = '✓';
+          btn.classList.add('done');
+        }
+      }).catch(() => { });
+    }
+
+    // ── Export ────────────────────────────────────────────────────────────
+    function exportCSV() {
+      window.open('/api/export/csv', '_blank');
+    }
+
+    // ── SocketIO ──────────────────────────────────────────────────────────
+    const socket = io({ transports: ['websocket', 'polling'] });
+
+    socket.on('connect', () => {
+      console.log('[NeuroShield] WebSocket connected');
+    });
+
+    socket.on('alerts_update', data => {
+      if (!Array.isArray(data)) return;
+      renderAlerts(data);
+      updateAttackChart(data);
+    });
+
+    socket.on('spikes_update', data => {
+      if (!Array.isArray(data)) return;
+      renderSpikes(data);
+    });
+
+    socket.on('iot_update', data => {
+      if (!Array.isArray(data)) return;
+      renderIoT(data);
+    });
+
+    socket.on('health_update', data => {
+      if (data && typeof data === 'object') renderHealth(data);
+    });
+
+    // ── Webcam polling (no realtime push for webcam, poll every 3s) ───────
+    function pollWebcam() {
+      fetch('/api/webcam').then(r => r.json()).then(renderMotion).catch(() => { });
+    }
+    setInterval(pollWebcam, 3000);
+    pollWebcam();
+
+    // ── Initial data load on page open ───────────────────────────────────
+    Promise.all([
+      fetch('/api/alerts').then(r => r.json()),
+      fetch('/api/spikes').then(r => r.json()),
+      fetch('/api/iot').then(r => r.json()),
+      fetch('/api/health').then(r => r.json()),
+    ]).then(([alerts, spikes, iot, health]) => {
+      renderAlerts(alerts);
+      updateAttackChart(alerts);
+      renderSpikes(spikes);
+      renderIoT(iot);
+      renderHealth(health);
+    }).catch(err => console.warn('[NeuroShield] Initial load error:', err));
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroShield Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f2f5; color: #333; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .container { max-width: 800px; width: 100%; margin: 10px auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #0056b3; }
+        .graph-container {
+            width: 100%;
+            height: 400px; /* Fixed height for the graph */
+            margin-bottom: 20px;
+        }
+        .log-container { border: 1px solid #ddd; padding: 15px; max-height: 250px; overflow-y: scroll; margin-top: 20px; }
+        .log-item { padding: 10px; border-bottom: 1px solid #eee; }
+        .log-item.anomaly { background-color: #ffe6e6; border-left: 5px solid #ff4d4d; } /* Red for anomaly */
+        .log-item.normal { background-color: #e6ffe6; border-left: 5px solid #4dff4d; } /* Green for normal */
+        .log-item:last-child { border-bottom: none; } /* No border for the last item */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>NeuroShield - Real-time Anomaly Monitor</h1>
+    <p>Monitoring webcam motion converted to spike-like events.</p>
+
+    <div class="graph-container">
+        <canvas id="spikeRateChart"></canvas>
+    </div>
+
+    <div id="log-feed" class="log-container">
+        <div class="log-item normal"><strong>[INFO]</strong> Waiting for data...</div>
+    </div>
+</div>
+
+<script>
+    // --- Chart.js Setup ---
+    const ctx = document.getElementById('spikeRateChart').getContext('2d');
+    const spikeRateChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [], // Timestamps
+            datasets: [{
+                label: 'Spike Rate (Motion Events)',
+                data: [], // Spike rate values
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                borderWidth: 1,
+                pointRadius: 3,
+                pointBackgroundColor: [], // To highlight anomalies
+                fill: false,
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Time'
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Spike Rate (Events)'
+                    }
+                }
+            },
+            animation: false, // Turn off animations for real-time updates
+            plugins: {
+                legend: {
+                    display: true
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.raw !== null) {
+                                label += context.raw;
+                            }
+                            // Add anomaly status to tooltip
+                            if (context.chart.data.anomalyStatus && context.chart.data.anomalyStatus[context.dataIndex]) {
+                                label += ` (${context.chart.data.anomalyStatus[context.dataIndex]})`;
+                            }
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // --- Data Fetching and Chart/Log Update ---
+    let chartLabels = [];
+    let chartData = [];
+    let anomalyStatuses = []; // To store status for point coloring/tooltip
+
+    function fetchAlerts() {
+        fetch('/alerts')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const logFeed = document.getElementById('log-feed');
+                logFeed.innerHTML = ''; // Clear previous log items
+
+                chartLabels = [];
+                chartData = [];
+                let pointBackgroundColors = []; // For coloring chart points
+                anomalyStatuses = [];
+
+                data.forEach(item => {
+                    // Update log feed (newest at top)
+                    const logItem = document.createElement('div');
+                    logItem.className = `log-item ${item.status.toLowerCase()}`;
+                    logItem.innerHTML = `<strong>[${item.status}]</strong> ${item.timestamp}: ${item.message} (Spikes/s: ${item.spike_rate})`;
+                    logFeed.prepend(logItem); // Use prepend to put newest on top
+
+                    // Prepare data for chart
+                    chartLabels.push(item.timestamp);
+                    chartData.push(item.spike_rate);
+                    anomalyStatuses.push(item.status); // Store status for tooltip
+
+                    if (item.status === 'ANOMALY') {
+                        pointBackgroundColors.push('red'); // Red for anomalies
+                    } else {
+                        pointBackgroundColors.push('blue'); // Blue for normal points
+                    }
+                });
+
+                // Update Chart.js data
+                spikeRateChart.data.labels = chartLabels;
+                spikeRateChart.data.datasets[0].data = chartData;
+                spikeRateChart.data.datasets[0].pointBackgroundColor = pointBackgroundColors;
+                spikeRateChart.data.anomalyStatus = anomalyStatuses; // Store status for tooltip
+                spikeRateChart.update(); // Redraw the chart
+
+                // Scroll log feed to top to show newest entries
+                logFeed.scrollTop = 0; // Corrected: Scroll to top after prepending
+            })
+            .catch(error => console.error('Error fetching alerts:', error));
+    }
+
+    // Poll the server for new alerts every 1 second (matches SEND_INTERVAL_SEC)
+    setInterval(fetchAlerts, 1000);
+    // Fetch immediately on load to populate initial data
+    fetchAlerts();
+</script>
+
+</body>
+</html>
